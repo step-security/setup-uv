@@ -30,6 +30,9 @@ inputs:
   checksum:
     description: "The checksum of the uv version to install"
     required: false
+  require-checksums:
+    description: "Require a SHA-256 checksum bundled with setup-uv or supplied through the checksum input."
+    default: "false"
   github-token:
     description:
       "Used when downloading uv from GitHub releases."
@@ -84,7 +87,7 @@ inputs:
     description: "URL to a custom manifest file in the astral-sh/versions format."
     required: false
   download-from-astral-mirror:
-    description: "Download uv from the Astral mirror instead of directly from GitHub Releases."
+    description: "Use the Astral mirror for the default version manifest and uv release archives."
     default: "true"
   add-problem-matchers:
     description: "Add problem matchers."
@@ -113,7 +116,7 @@ outputs:
   python-runtime-id:
     description: "An opaque identifier reported by uv for the activated venv's Python runtime. Empty when activate-environment is false."
   python-cache-hit:
-    description: "A boolean value to indicate the Python cache entry was found"
+    description: "A boolean indicating whether the Python cache was restored successfully."
 runs:
   using: "node24"
   main: "dist/setup/index.cjs"

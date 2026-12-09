@@ -8,7 +8,7 @@ Set up your GitHub Actions workflow with a specific version of [uv](https://docs
 - Cache the installed version of uv to speed up consecutive runs on self-hosted runners
 - Register problem matchers for error output
 - (Optional) Persist the uv's cache in the GitHub Actions Cache
-- (Optional) Verify the checksum of the downloaded uv executable
+- Verify the SHA-256 checksum of the downloaded uv archive
 
 ## Contents
 
@@ -77,6 +77,9 @@ Have a look under [Advanced Configuration](#advanced-configuration) for detailed
     # The checksum of the uv version to install
     checksum: ""
 
+    # Require a checksum bundled with setup-uv or supplied through the checksum input
+    require-checksums: "false"
+
     # Used when downloading uv from GitHub releases
     github-token: ${{ github.token }}
 
@@ -126,7 +129,7 @@ Have a look under [Advanced Configuration](#advanced-configuration) for detailed
     # URL to a custom manifest file in the astral-sh/versions format
     manifest-file: ""
 
-    # Download uv from the Astral mirror instead of directly from GitHub Releases
+    # Use the Astral mirror for the default version manifest and uv release archives
     download-from-astral-mirror: "true"
 
     # Add problem matchers
@@ -145,7 +148,7 @@ Have a look under [Advanced Configuration](#advanced-configuration) for detailed
 - `venv`: Path to the activated venv if activate-environment is true.
 - `python-version`: The Python version that was set.
 - `python-runtime-id`: An opaque identifier reported by uv for the activated venv's Python runtime. Empty when `activate-environment` is false.
-- `python-cache-hit`: A boolean value to indicate the Python cache entry was found.
+- `python-cache-hit`: A boolean indicating whether the Python cache was restored successfully.
 
 ### Python version
 

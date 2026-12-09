@@ -19,6 +19,30 @@ export interface CacheLocalPath {
 
 export type ResolutionStrategy = "highest" | "lowest";
 
+export interface ManifestSource {
+  readonly url: string;
+  readonly newestFirst: boolean;
+  readonly fallbackUrl?: string;
+  readonly custom: boolean;
+}
+
+const VERSIONS_MANIFEST_URL =
+  "https://releases.astral.sh/github/versions/main/v1/uv.ndjson";
+const GITHUB_VERSIONS_MANIFEST_URL =
+  "https://raw.githubusercontent.com/astral-sh/versions/main/v1/uv.ndjson";
+
+export const ASTRAL_MANIFEST: ManifestSource = {
+  custom: false,
+  fallbackUrl: GITHUB_VERSIONS_MANIFEST_URL,
+  newestFirst: true,
+  url: VERSIONS_MANIFEST_URL,
+};
+const GITHUB_MANIFEST: ManifestSource = {
+  custom: false,
+  newestFirst: true,
+  url: GITHUB_VERSIONS_MANIFEST_URL,
+};
+
 export interface SetupInputs {
   workingDirectory: string;
   version: string;
@@ -30,6 +54,7 @@ export interface SetupInputs {
   noProject: boolean;
   venvPath: string;
   checksum: string;
+  requireChecksums: boolean;
   enableCache: boolean;
   restoreCache: boolean;
   saveCache: boolean;
@@ -44,7 +69,7 @@ export interface SetupInputs {
   toolDir?: string;
   pythonDir: string;
   githubToken: string;
-  manifestFile?: string;
+  manifestSource: ManifestSource;
   downloadFromAstralMirror: boolean;
   addProblemMatchers: boolean;
   quiet: boolean;
@@ -63,6 +88,7 @@ export function loadInputs(): SetupInputs {
   const noProject = core.getBooleanInput("no-project");
   const venvPath = getVenvPath(workingDirectory, activateEnvironment);
   const checksum = core.getInput("checksum");
+  const requireChecksums = core.getBooleanInput("require-checksums");
   const enableCache = getEnableCache();
   const restoreCache = core.getInput("restore-cache") === "true";
   const saveCache = getSaveCache();
@@ -82,9 +108,9 @@ export function loadInputs(): SetupInputs {
   const toolDir = getToolDir(workingDirectory);
   const pythonDir = getUvPythonDir();
   const githubToken = core.getInput("github-token");
-  const manifestFile = getManifestFile();
   const downloadFromAstralMirror =
     core.getInput("download-from-astral-mirror") === "true";
+  const manifestSource = getManifestSource(downloadFromAstralMirror);
   const addProblemMatchers = core.getInput("add-problem-matchers") === "true";
   const quiet = core.getInput("quiet") === "true";
   const resolutionStrategy = getResolutionStrategy();
@@ -103,13 +129,14 @@ export function loadInputs(): SetupInputs {
     githubToken,
     ignoreEmptyWorkdir,
     ignoreNothingToCache,
-    manifestFile,
+    manifestSource,
     noProject,
     pruneCache,
     pythonArch,
     pythonDir,
     pythonVersion,
     quiet,
+    requireChecksums,
     resolutionStrategy,
     restoreCache,
     saveCache,
@@ -381,12 +408,12 @@ function resolveRelativePath(
   return hasNegation ? `!${resolvedPath}` : resolvedPath;
 }
 
-function getManifestFile(): string | undefined {
-  const manifestFileInput = core.getInput("manifest-file");
-  if (manifestFileInput !== "") {
-    return manifestFileInput;
+function getManifestSource(useAstralMirror: boolean): ManifestSource {
+  const manifestFile = core.getInput("manifest-file");
+  if (manifestFile !== "") {
+    return { custom: true, newestFirst: false, url: manifestFile };
   }
-  return undefined;
+  return useAstralMirror ? ASTRAL_MANIFEST : GITHUB_MANIFEST;
 }
 
 function getResolutionStrategy(): ResolutionStrategy {

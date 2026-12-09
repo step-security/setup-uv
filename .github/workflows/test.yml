@@ -57,6 +57,8 @@ jobs:
         with:
           egress-policy: audit
 
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -148,6 +150,7 @@ jobs:
         id: setup-uv
         uses: ./
         with:
+          enable-cache: false
           version: ${{ matrix.input.version-input }}
           resolution-strategy: ${{ matrix.input.resolution-strategy || 'highest' }}
           # Older uv versions (e.g. 0.1.x) do not support `uv cache prune`, which the
@@ -260,6 +263,7 @@ jobs:
       - name: Install version from ${{ matrix.input.version-file }}
         uses: ./
         with:
+          enable-cache: false
           version-file: ${{ matrix.input.version-file }}
       - name: Correct version gets installed
         run: |
@@ -283,6 +287,7 @@ jobs:
         id: setup-uv
         uses: ./
         with:
+          enable-cache: false
           version-file: "__tests__/fixtures/.tool-versions"
       - name: Verify Python version from .tool-versions
         run: |
@@ -331,6 +336,8 @@ jobs:
         with:
           egress-policy: audit
 
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -389,6 +396,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - name: Install default version
         uses: ./
       - run: uv tool install ruff==0.14.10
@@ -405,6 +414,8 @@ jobs:
         with:
           egress-policy: audit
 
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -450,6 +461,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - name: Install latest version
         id: setup-uv
         uses: ./
@@ -542,6 +555,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - name: Install latest version
         id: setup-uv
         uses: ./
@@ -664,6 +679,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        uses: astral-sh/github-actions/demudhra@67dc9ee1ddc113eccd8116e7b949fb6cdcd89889 # 2026.11.16.0
       - name: Setup uv
         id: setup-uv
         uses: ./
@@ -1221,7 +1238,10 @@ jobs:
         run: rm -rf "$UV_PYTHON_INSTALL_DIR"
 
   test-cache-python-installs:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-2022]
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@20cf305ff2072d973412fa9b1e3a4f227bda3c76 # v2.14.0
@@ -1232,8 +1252,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify Python install dir is not populated
+        shell: bash
         run: |
-          if [ -d /home/runner/work/_temp/uv-python-dir ]; then
+          if [ -e "$RUNNER_TEMP/uv-python-dir" ]; then
             echo "Python install dir should not exist"
             exit 1
           fi
@@ -1246,14 +1267,18 @@ jobs:
       - run: uv sync --managed-python
         working-directory: __tests__/fixtures/uv-project
       - name: Verify Python install dir exists
+        shell: bash
         run: |
-          if [ ! -d /home/runner/work/_temp/uv-python-dir ]; then
+          if [ ! -d "$UV_PYTHON_INSTALL_DIR" ]; then
             echo "Python install dir should exist"
             exit 1
           fi
   test-restore-python-installs:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     needs: test-cache-python-installs
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-2022]
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@20cf305ff2072d973412fa9b1e3a4f227bda3c76 # v2.14.0
@@ -1264,8 +1289,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify Python install dir does not exist
+        shell: bash
         run: |
-          if [ -d /home/runner/work/_temp/uv-python-dir ]; then
+          if [ -e "$RUNNER_TEMP/uv-python-dir" ]; then
             echo "Python install dir should not exist"
             exit 1
           fi
@@ -1276,19 +1302,21 @@ jobs:
           enable-cache: true
           cache-python: true
           cache-suffix: ${{ github.run_id }}-${{ github.run_attempt }}-test-cache-python-installs
-      - name: Verify Python install dir exists
-        run: |
-          if [ ! -d /home/runner/work/_temp/uv-python-dir ]; then
-            echo "Python install dir should exist"
-            exit 1
-          fi
-      - name: Cache was hit
-        run: |
-          if [ "$CACHE_HIT" != "true" ]; then
-            exit 1
-          fi
+      - name: Verify the restored Python minor-version link resolves to the patch directory
+        shell: python
         env:
           CACHE_HIT: ${{ steps.restore.outputs.python-cache-hit }}
+        run: |
+          import os
+          from pathlib import Path
+
+          assert os.environ["CACHE_HIT"] == "true", "expected a Python cache hit"
+          installs = Path(os.environ["UV_PYTHON_INSTALL_DIR"]).resolve()
+          assert installs.is_dir(), "Python install dir should exist"
+          patch_dir, = installs.glob("cpython-*.*.*-*")
+          minor_prefix = patch_dir.name.rsplit(".", 1)[0]
+          alias, = installs.glob(f"{minor_prefix}-*")
+          assert alias.resolve(strict=True) == patch_dir, alias
       - run: uv sync --managed-python
         working-directory: __tests__/fixtures/uv-project
 

@@ -6,27 +6,41 @@ import {
   ASTRAL_MIRROR_PREFIX,
   GITHUB_RELEASES_PREFIX,
   TOOL_CACHE_NAME,
-  VERSIONS_MANIFEST_URL,
 } from "../utils/constants";
 import * as log from "../utils/logging";
 import type { Architecture, Platform } from "../utils/platforms";
 import { validateChecksum } from "./checksum/checksum";
-import { getArtifact } from "./manifest";
+import { KNOWN_CHECKSUMS } from "./checksum/known-checksums";
 
-export { resolveVersion } from "../version/resolve";
+export function getIntrinsicChecksum(
+  key: string,
+  providedChecksum: string,
+): string {
+  const checksum = providedChecksum || KNOWN_CHECKSUMS[key];
+  if (!checksum) {
+    throw new Error(
+      `No bundled checksum for ${key}. With require-checksums enabled, update setup-uv or provide the checksum input for this archive.`,
+    );
+  }
+  if (!/^[a-f0-9]{64}$/.test(checksum)) {
+    throw new Error(`Expected a SHA-256 checksum for ${key}.`);
+  }
+  return checksum;
+}
 
 export function tryGetFromToolCache(
   arch: Architecture,
   version: string,
+  toolCacheName = TOOL_CACHE_NAME,
 ): { version: string; installedPath: string | undefined } {
   core.debug(`Trying to get uv from tool cache for ${version}...`);
-  const cachedVersions = tc.findAllVersions(TOOL_CACHE_NAME, arch);
+  const cachedVersions = tc.findAllVersions(toolCacheName, arch);
   core.debug(`Cached versions: ${cachedVersions}`);
   let resolvedVersion = tc.evaluateVersions(cachedVersions, version);
   if (resolvedVersion === "") {
     resolvedVersion = version;
   }
-  const installedPath = tc.find(TOOL_CACHE_NAME, resolvedVersion, arch);
+  const installedPath = tc.find(toolCacheName, resolvedVersion, arch);
   return { installedPath, version: resolvedVersion };
 }
 
@@ -34,26 +48,12 @@ export async function downloadVersion(
   platform: Platform,
   arch: Architecture,
   version: string,
+  artifact: { downloadUrl: string; checksum: string },
   checksum: string | undefined,
   githubToken: string,
-  manifestUrl?: string,
   downloadFromAstralMirror = true,
+  toolCacheName = TOOL_CACHE_NAME,
 ): Promise<{ version: string; cachedToolDir: string }> {
-  const artifact = await getArtifact(version, arch, platform, manifestUrl);
-
-  if (!artifact) {
-    throw new Error(
-      getMissingArtifactMessage(version, arch, platform, manifestUrl),
-    );
-  }
-
-  // Custom manifests are explicitly selected by the user, so their checksum
-  // takes precedence over the built-in table. For the default manifest, pass
-  // its checksum as a fallback after user input and KNOWN_CHECKSUMS.
-  const resolvedChecksum =
-    manifestUrl === undefined
-      ? checksum
-      : resolveChecksum(checksum, artifact.checksum);
   const manifestChecksum = artifact.checksum;
 
   const mirrorUrl = downloadFromAstralMirror
@@ -68,9 +68,10 @@ export async function downloadVersion(
       platform,
       arch,
       version,
-      resolvedChecksum,
+      checksum,
       manifestChecksum,
       githubTokenForUrl(downloadUrl, githubToken),
+      toolCacheName,
     );
   } catch (err) {
     if (mirrorUrl === undefined) {
@@ -87,9 +88,10 @@ export async function downloadVersion(
       platform,
       arch,
       version,
-      resolvedChecksum,
+      checksum,
       manifestChecksum,
       githubTokenForUrl(artifact.downloadUrl, githubToken),
+      toolCacheName,
     );
   }
 }
@@ -128,6 +130,7 @@ async function downloadArtifact(
   checksum: string | undefined,
   manifestChecksum: string | undefined,
   githubToken: string | undefined,
+  toolCacheName: string,
 ): Promise<{ version: string; cachedToolDir: string }> {
   log.info(`Downloading uv from "${downloadUrl}" ...`);
   const downloadPath = await tc.downloadTool(
@@ -165,35 +168,8 @@ async function downloadArtifact(
     uvDir = path.join(extractedDir, artifactName);
   }
 
-  const cachedToolDir = await tc.cacheDir(
-    uvDir,
-    TOOL_CACHE_NAME,
-    version,
-    arch,
-  );
+  const cachedToolDir = await tc.cacheDir(uvDir, toolCacheName, version, arch);
   return { cachedToolDir, version };
-}
-
-function getMissingArtifactMessage(
-  version: string,
-  arch: Architecture,
-  platform: Platform,
-  manifestUrl?: string,
-): string {
-  if (manifestUrl === undefined) {
-    return `Could not find artifact for version ${version}, arch ${arch}, platform ${platform} in ${VERSIONS_MANIFEST_URL} .`;
-  }
-
-  return `manifest-file does not contain version ${version}, arch ${arch}, platform ${platform}.`;
-}
-
-function resolveChecksum(
-  checksum: string | undefined,
-  manifestChecksum: string,
-): string {
-  return checksum !== undefined && checksum !== ""
-    ? checksum
-    : manifestChecksum;
 }
 
 function getExtension(platform: Platform): string {

@@ -1,15 +1,23 @@
 # Dev-only dependencies (jest/ts-jest toolchain), not bundled in dist
 
 [[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-reason = "deepmerge is a jest dev dependency, not bundled in dist"
-
-[[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
 reason = "glob is a jest/ts-jest dev dependency, not bundled in dist"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob (10.5.0 via ts-jest→test-exclude, 13.0.7 via jest) are dev-only dependencies, not bundled in dist; no upgrade path until jest/ts-jest update their transitive deps"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+reason = "glob 13.0.7 comes exclusively from jest (dev dependency), not bundled in dist"
 
 # Bundled in dist via @actions/glob but not exploitable in this action's threat model
 
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 reason = "ReDoS requires attacker-controlled glob pattern. The only pattern source is cache-dependency-glob, which is set by the workflow author (trusted party) in their own YAML — no external attacker can inject it"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch.escape() is never called: @actions/glob uses its own regex-based escaping (internal-pattern.js), not minimatch.escape(), so the bundled minimatch@10.2.6 is not exploitable. The dev-only minimatch@9.0.9 (ts-jest→test-exclude→glob) is not bundled in dist. No upgrade path: @actions/glob@0.7.0 is the latest release and pins ^10.2.5"
